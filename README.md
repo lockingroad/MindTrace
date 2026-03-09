@@ -11,55 +11,6 @@ MindTrace 是一个 Android 端屏幕活动记录应用：后台定时截屏，�
 - 归档回看：主页支持 `归档` 视图，按天浏览并选择某日进行 AI 分析。
 - 运行日志：主页支持 `日志` 视图，实时显示服务状态、最近心跳、最近入库、错误信息和服务事件流。
 
-## 架构设计（SOLID 导向）
-
-### 分层
-
-- `service`：`ScreenCaptureService` 只负责采集生命周期和调度。
-- `ocr`：`OcrProcessor` 负责 OCR 引擎封装，`PrivacyFilter` 负责敏感信息清洗。
-- `data/local`：Room 实体与 DAO，仅负责持久化。
-- `data/repository`：`ScreenRecordRepository` 统一封装“实时窗口/今日窗口/归档”业务查询。
-- `ui/*ViewModel`：只编排状态与用例，不直接操作底层实现细节。
-
-### SOLID 对应点
-
-- `S` 单一职责：采集、OCR、存储、时间窗口计算、UI 状态分离。
-- `O` 开闭原则：新增分析窗口/归档策略主要在 Repository 与 ViewModel 扩展。
-- `L` 里氏替换：`TimeProvider` 可被测试实现替换。
-- `I` 接口隔离：UI 通过仓库方法消费“窗口数据”，不关心 SQL 细节。
-- `D` 依赖倒置：上层依赖 `TimeProvider` 抽象而非系统时钟。
-
-## 关键数据模型
-
-### `screen_records`
-
-- `id: Long`
-- `timestamp: Long`
-- `raw_text: String`
-- `is_analyzed: Boolean`
-
-### `daily_archives`
-
-- `day_start: Long`（主键）
-- `day_end: Long`
-- `record_count: Int`
-- `last_updated: Long`
-- `ai_summary: String?`
-
-### `runtime_status`
-
-- `id: Int`（固定 1）
-- `is_service_running: Boolean`
-- `last_heartbeat_at: Long`
-- `last_capture_at: Long?`
-- `last_error: String?`
-
-### `status_logs`
-
-- `id: Long`
-- `timestamp: Long`
-- `tag: String`
-- `message: String`
 
 ## 主要交互
 
@@ -108,11 +59,6 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew :app:installDebug
 ```
 
-## 数据库迁移
-
-- 当前 Room 版本：`3`
-- 已包含 `1 -> 2` 迁移：新增 `daily_archives` 表。
-- 已包含 `2 -> 3` 迁移：新增 `runtime_status`、`status_logs` 表。
 
 ## 常见问题
 
