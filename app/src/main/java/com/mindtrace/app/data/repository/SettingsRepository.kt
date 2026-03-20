@@ -26,8 +26,10 @@ class SettingsRepository @Inject constructor(
         private val API_KEY = stringPreferencesKey("deepseek_api_key")
         private val SERVICE_ENABLED = booleanPreferencesKey("service_enabled")
         private val CAPTURE_INTERVAL_SECONDS = androidx.datastore.preferences.core.intPreferencesKey("capture_interval_seconds")
+        private val RETENTION_DAYS = androidx.datastore.preferences.core.intPreferencesKey("retention_days")
 
         const val DEFAULT_CAPTURE_INTERVAL_SECONDS = 15
+        const val DEFAULT_RETENTION_DAYS = 3
     }
 
     private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -78,6 +80,18 @@ class SettingsRepository @Inject constructor(
     suspend fun setCaptureIntervalSeconds(seconds: Int) {
         context.dataStore.edit { prefs ->
             prefs[CAPTURE_INTERVAL_SECONDS] = seconds
+        }
+    }
+
+    // ==================== Retention Days ====================
+
+    val retentionDaysFlow: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[RETENTION_DAYS] ?: DEFAULT_RETENTION_DAYS
+    }
+
+    suspend fun setRetentionDays(days: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[RETENTION_DAYS] = days
         }
     }
 

@@ -16,7 +16,7 @@ import com.mindtrace.app.data.local.entity.StatusLog
  */
 @Database(
     entities = [ScreenRecord::class, DailyArchive::class, RuntimeStatus::class, StatusLog::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class MindTraceDatabase : RoomDatabase() {

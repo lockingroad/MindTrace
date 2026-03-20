@@ -67,6 +67,7 @@ fun SettingsScreen(
     val apiKey by viewModel.apiKey.collectAsState()
     val serviceEnabled by viewModel.serviceEnabled.collectAsState()
     val captureIntervalSeconds by viewModel.captureIntervalSeconds.collectAsState()
+    val retentionDays by viewModel.retentionDays.collectAsState()
     val saveMessage by viewModel.saveMessage.collectAsState()
 
     val context = LocalContext.current
@@ -172,6 +173,20 @@ fun SettingsScreen(
                         val selected = captureIntervalSeconds == seconds
                         OutlinedButton(onClick = { viewModel.updateCaptureInterval(seconds) }) {
                             Text(if (selected) "${seconds}s ✓" else "${seconds}s")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "记录保留时间",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 3, 7).forEach { days ->
+                        val selected = retentionDays == days
+                        OutlinedButton(onClick = { viewModel.updateRetentionDays(days) }) {
+                            Text(if (selected) "${days}天 ✓" else "${days}天")
                         }
                     }
                 }

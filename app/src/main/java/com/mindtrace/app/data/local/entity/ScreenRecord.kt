@@ -20,5 +20,8 @@ data class ScreenRecord(
     val rawText: String,
 
     @ColumnInfo(name = "is_analyzed")
-    val isAnalyzed: Boolean = false
+    val isAnalyzed: Boolean = false,
+
+    @ColumnInfo(name = "image_path")
+    val imagePath: String? = null
 )

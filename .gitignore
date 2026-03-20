@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Local gradle caches to bypass macOS permissions
+.gradle-local/
+wrapper/

@@ -62,6 +62,18 @@ interface ScreenRecordDao {
     fun getRecordCountFlow(): Flow<Int>
 
     /**
+     * 获取指定时间之前的记录（用于清理）
+     */
+    @Query("SELECT * FROM screen_records WHERE timestamp < :before")
+    suspend fun getOldRecords(before: Long): List<ScreenRecord>
+
+    /**
+     * 删除指定时间之前的记录
+     */
+    @Query("DELETE FROM screen_records WHERE timestamp < :before")
+    suspend fun deleteOldRecords(before: Long)
+
+    /**
      * 清空所有记录
      */
     @Query("DELETE FROM screen_records")

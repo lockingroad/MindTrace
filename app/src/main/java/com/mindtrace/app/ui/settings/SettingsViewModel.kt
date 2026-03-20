@@ -39,6 +39,13 @@ class SettingsViewModel @Inject constructor(
             SettingsRepository.DEFAULT_CAPTURE_INTERVAL_SECONDS
         )
 
+    val retentionDays: StateFlow<Int> = settingsRepository.retentionDaysFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            SettingsRepository.DEFAULT_RETENTION_DAYS
+        )
+
     /**
      * 保存提示信息
      */
@@ -67,6 +74,12 @@ class SettingsViewModel @Inject constructor(
     fun updateCaptureInterval(seconds: Int) {
         viewModelScope.launch {
             settingsRepository.setCaptureIntervalSeconds(seconds)
+        }
+    }
+
+    fun updateRetentionDays(days: Int) {
+        viewModelScope.launch {
+            settingsRepository.setRetentionDays(days)
         }
     }
 

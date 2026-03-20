@@ -75,8 +75,8 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var captureLoopStarted = false
 
-    // 用于去重：缓存上次文本的哈希值
-    private var lastTextHash: Int = 0
+    // 用于去重：缓存上次文本内容
+    private var lastTextRaw: String = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -140,6 +140,11 @@ class ScreenCaptureService : Service() {
                 try {
                     val now = timeProvider.now()
                     monitoringRepository.heartbeat(now)
+                    
+                    // Cleanup old records
+                    val retentionDays = runCatching { settingsRepository.retentionDaysFlow.first() }.getOrDefault(3)
+                    repository.cleanupOldRecords(now, retentionDays)
+                    
                     captureAndProcess()
                 } catch (e: Exception) {
                     Log.e(TAG, "Capture cycle error", e)
@@ -172,12 +177,18 @@ class ScreenCaptureService : Service() {
             }
 
             // 去重检查
-            val currentHash = rawText.hashCode()
-            if (isSimilar(currentHash)) {
+            if (isSimilar(rawText)) {
                 Log.d(TAG, "Content similar to last capture, skipping")
                 return
             }
-            lastTextHash = currentHash
+            lastTextRaw = rawText
+
+            // 保存图片
+            val traceDir = java.io.File(filesDir, "traces").apply { mkdirs() }
+            val imageFile = java.io.File(traceDir, "trace_${System.currentTimeMillis()}.jpg")
+            java.io.FileOutputStream(imageFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 60, out)
+            }
 
             // 隐私清洗
             val cleanedText = PrivacyFilter.filter(rawText)
@@ -185,13 +196,14 @@ class ScreenCaptureService : Service() {
             // 存入数据库
             val record = ScreenRecord(
                 timestamp = timeProvider.now(),
-                rawText = cleanedText
+                rawText = cleanedText,
+                imagePath = imageFile.absolutePath
             )
             repository.insert(record)
             val now = timeProvider.now()
             monitoringRepository.markCaptureSuccess(now)
 
-            Log.d(TAG, "Record saved: ${cleanedText.take(50)}...")
+            Log.d(TAG, "Record saved: ${cleanedText.take(50)}... -> ${imageFile.absolutePath}")
             monitoringRepository.appendLog(now, TAG, "Record saved")
         } finally {
             // 立即回收 Bitmap
@@ -263,12 +275,29 @@ class ScreenCaptureService : Service() {
     }
 
     /**
-     * 相似度判断 - 简单哈希 + 长度对比
-     * 目前使用哈希一致判定重复
+     * 相似度判断 - 基于 2-gram Jaccard 的文本相似度比较
+     * 忽略数字、空白符和常见连接符，增强抗噪能力
      */
-    private fun isSimilar(currentHash: Int): Boolean {
-        if (lastTextHash == 0) return false  // 首次不跳过
-        return currentHash == lastTextHash
+    private fun isSimilar(currentText: String): Boolean {
+        if (lastTextRaw.isEmpty()) return false
+
+        val normalize = { s: String -> s.replace(Regex("[\\d\\s:./-]"), "").lowercase() }
+        val normOld = normalize(lastTextRaw)
+        val normNew = normalize(currentText)
+
+        if (normOld.isEmpty() && normNew.isEmpty()) return true
+        if (normOld.isEmpty() || normNew.isEmpty()) return false
+
+        val set1 = normOld.windowed(2).toSet()
+        val set2 = normNew.windowed(2).toSet()
+        if (set1.isEmpty() && set2.isEmpty()) return true
+        if (set1.isEmpty() || set2.isEmpty()) return false
+
+        val intersection = set1.intersect(set2).size
+        val union = set1.union(set2).size
+        val similarity = intersection.toDouble() / union
+
+        return similarity > 0.90
     }
 
     // ==================== Notification ====================

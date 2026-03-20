@@ -63,7 +63,40 @@ class ScreenRecordRepository @Inject constructor(
 
     suspend fun getRecordCount(): Int = recordDao.getRecordCount()
 
-    suspend fun deleteAll() = recordDao.deleteAll()
+    suspend fun deleteAll() {
+        val all = recordDao.getRecordsSince(0)
+        all.forEach { record ->
+            record.imagePath?.let { path ->
+                try {
+                    java.io.File(path).delete()
+                } catch (e: Exception) {}
+            }
+        }
+        recordDao.deleteAll()
+    }
+
+    suspend fun cleanupOldRecords(now: Long, retentionDays: Int) {
+        if (retentionDays <= 0) return
+        val cutoffTimestamp = now - retentionDays * 24L * 60 * 60 * 1000L
+        val oldRecords = recordDao.getOldRecords(cutoffTimestamp)
+        
+        oldRecords.forEach { record ->
+            record.imagePath?.let { path ->
+                try {
+                    val file = java.io.File(path)
+                    if (file.exists()) {
+                        file.delete()
+                    }
+                } catch (e: Exception) {
+                    // Ignore
+                }
+            }
+        }
+        
+        if (oldRecords.isNotEmpty()) {
+            recordDao.deleteOldRecords(cutoffTimestamp)
+        }
+    }
 
     suspend fun saveDailySummary(dayStart: Long, summary: String, now: Long) {
         val archive = dailyArchiveDao.getArchive(dayStart)
