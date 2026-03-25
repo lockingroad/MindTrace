@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -44,6 +47,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +66,8 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     onNavigateToSettings: () -> Unit,
+    onNavigateToRecordDetail: (Long) -> Unit,
+    onToggleService: (Boolean) -> Unit,
     onRequestStartListening: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -85,7 +91,13 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "MindTrace", fontWeight = FontWeight.Bold) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "手机记录仪", fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.size(12.dp))
+                        ServiceStatusIndicator(isRunning = runtimeStatus.isServiceRunning)
+                    }
+                },
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(imageVector = Icons.Default.Settings, contentDescription = "设置")
@@ -127,6 +139,7 @@ fun HomeScreen(
                     totalStatusLogCount = totalStatusLogCount,
                     totalRecordCount = totalRecordCount,
                     logs = statusLogs,
+                    onToggleService = onToggleService,
                     onRequestStartListening = onRequestStartListening,
                     onNavigateToSettings = onNavigateToSettings
                 )
@@ -134,7 +147,7 @@ fun HomeScreen(
                     if (activeRecords.isEmpty()) {
                         EmptyState(mode = mode)
                     } else {
-                        RecordList(records = activeRecords)
+                        RecordList(records = activeRecords, onRecordClick = onNavigateToRecordDetail)
                     }
                 }
             }
@@ -152,6 +165,34 @@ fun HomeScreen(
             onDismiss = { viewModel.dismissAnalysis() }
         )
         is AnalysisState.Idle -> Unit
+    }
+}
+
+@Composable
+private fun ServiceStatusIndicator(isRunning: Boolean) {
+    Surface(
+        color = if (isRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(
+                        color = if (isRunning) androidx.compose.ui.graphics.Color(0xFF4CAF50) else MaterialTheme.colorScheme.outline,
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    )
+            )
+            Text(
+                text = if (isRunning) "运行中" else "已停止",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 
@@ -192,6 +233,7 @@ private fun LogsTab(
     totalStatusLogCount: Int,
     totalRecordCount: Int,
     logs: List<StatusLog>,
+    onToggleService: (Boolean) -> Unit,
     onRequestStartListening: () -> Unit,
     onNavigateToSettings: () -> Unit
 ) {
@@ -208,11 +250,35 @@ private fun LogsTab(
             )
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onRequestStartListening) {
-                    Text("立即启动监听")
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val isRunning = runtimeStatus.isServiceRunning
+                Button(
+                    onClick = {
+                        if (isRunning) {
+                            onToggleService(false)
+                        } else {
+                            onRequestStartListening()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = if (isRunning) {
+                        ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    } else {
+                        ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    },
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(if (isRunning) "停止监听" else "立即启动监听")
                 }
-                OutlinedButton(onClick = onNavigateToSettings) {
+
+                OutlinedButton(
+                    onClick = onNavigateToSettings,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
                     Text("检查权限")
                 }
             }
@@ -311,7 +377,7 @@ private fun StatusLogItem(log: StatusLog) {
 }
 
 @Composable
-private fun RecordList(records: List<ScreenRecord>) {
+private fun RecordList(records: List<ScreenRecord>, onRecordClick: (Long) -> Unit) {
     val grouped = remember(records) { records.groupBy { formatDay(it.timestamp) } }
 
     LazyVerticalGrid(
@@ -321,7 +387,7 @@ private fun RecordList(records: List<ScreenRecord>) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        grouped.forEach { (dayString, dayRecords) ->
+        for ((dayString, dayRecords) in grouped) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     text = dayString,
@@ -331,7 +397,7 @@ private fun RecordList(records: List<ScreenRecord>) {
                 )
             }
             items(dayRecords, key = { it.id }) { record ->
-                RecordImageItem(record = record)
+                RecordImageItem(record = record, onClick = { onRecordClick(record.id) })
             }
         }
     }
@@ -403,14 +469,15 @@ private fun ArchiveItem(
 }
 
 @Composable
-private fun RecordImageItem(record: ScreenRecord) {
+private fun RecordImageItem(record: ScreenRecord, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(0.46f), // 约手机屏幕比例
         shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        onClick = onClick
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (record.imagePath != null) {
@@ -427,6 +494,21 @@ private fun RecordImageItem(record: ScreenRecord) {
                     modifier = Modifier.padding(8.dp),
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            if (record.isReused) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.8f),
+                    shape = RoundedCornerShape(bottomEnd = 6.dp),
+                    modifier = Modifier.align(Alignment.TopStart)
+                ) {
+                    Text(
+                        text = "复用",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
             }
 
             Text(

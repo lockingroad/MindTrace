@@ -59,6 +59,8 @@ class ScreenRecordRepository @Inject constructor(
         return recordDao.getRecordsInRange(dayStart, dayEnd)
     }
 
+    suspend fun getRecordById(id: Long): ScreenRecord? = recordDao.getRecordById(id)
+
     suspend fun markAsAnalyzed(since: Long) = recordDao.markAsAnalyzed(since)
 
     suspend fun getRecordCount(): Int = recordDao.getRecordCount()

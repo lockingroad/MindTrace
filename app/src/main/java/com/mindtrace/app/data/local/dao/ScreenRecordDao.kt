@@ -62,6 +62,12 @@ interface ScreenRecordDao {
     fun getRecordCountFlow(): Flow<Int>
 
     /**
+     * 获取指定 ID 的记录
+     */
+    @Query("SELECT * FROM screen_records WHERE id = :id")
+    suspend fun getRecordById(id: Long): ScreenRecord?
+
+    /**
      * 获取指定时间之前的记录（用于清理）
      */
     @Query("SELECT * FROM screen_records WHERE timestamp < :before")

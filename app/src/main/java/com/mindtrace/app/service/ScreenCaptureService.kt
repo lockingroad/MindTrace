@@ -160,6 +160,8 @@ class ScreenCaptureService : Service() {
         }
     }
 
+    private var lastImagePath: String? = null
+
     /**
      * 执行一次截屏并处理
      */
@@ -176,35 +178,45 @@ class ScreenCaptureService : Service() {
                 return
             }
 
-            // 去重检查
-            if (isSimilar(rawText)) {
-                Log.d(TAG, "Content similar to last capture, skipping")
-                return
-            }
-            lastTextRaw = rawText
+            val isSimilar = isSimilar(rawText)
+            val now = timeProvider.now()
+            
+            val imagePath: String?
+            val isReused: Boolean
 
-            // 保存图片
-            val traceDir = java.io.File(filesDir, "traces").apply { mkdirs() }
-            val imageFile = java.io.File(traceDir, "trace_${System.currentTimeMillis()}.jpg")
-            java.io.FileOutputStream(imageFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 60, out)
+            if (isSimilar && lastImagePath != null) {
+                Log.d(TAG, "Content similar to last capture, reusing image")
+                imagePath = lastImagePath
+                isReused = true
+            } else {
+                // 保存图片
+                val traceDir = java.io.File(filesDir, "traces").apply { mkdirs() }
+                val imageFile = java.io.File(traceDir, "trace_${System.currentTimeMillis()}.jpg")
+                java.io.FileOutputStream(imageFile).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 60, out)
+                }
+                imagePath = imageFile.absolutePath
+                lastImagePath = imagePath
+                isReused = false
             }
+
+            lastTextRaw = rawText
 
             // 隐私清洗
             val cleanedText = PrivacyFilter.filter(rawText)
 
             // 存入数据库
             val record = ScreenRecord(
-                timestamp = timeProvider.now(),
+                timestamp = now,
                 rawText = cleanedText,
-                imagePath = imageFile.absolutePath
+                imagePath = imagePath,
+                isReused = isReused
             )
             repository.insert(record)
-            val now = timeProvider.now()
             monitoringRepository.markCaptureSuccess(now)
 
-            Log.d(TAG, "Record saved: ${cleanedText.take(50)}... -> ${imageFile.absolutePath}")
-            monitoringRepository.appendLog(now, TAG, "Record saved")
+            Log.d(TAG, "Record saved: ${cleanedText.take(50)}... -> $imagePath (reused: $isReused)")
+            monitoringRepository.appendLog(now, TAG, "Captured ${if (isReused) "reused " else ""}screen content")
         } finally {
             // 立即回收 Bitmap
             bitmap.recycle()
@@ -305,10 +317,10 @@ class ScreenCaptureService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "屏幕记录服务",
+            "手机记录仪",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "MindTrace 后台屏幕记录服务"
+            description = "手机记录仪后台屏幕记录服务"
         }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(channel)
@@ -316,7 +328,7 @@ class ScreenCaptureService : Service() {
 
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MindTrace 记录中")
+            .setContentTitle("手机记录仪记录中")
             .setContentText("正在后台记录屏幕内容...")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)

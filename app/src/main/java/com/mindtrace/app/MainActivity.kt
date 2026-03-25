@@ -16,7 +16,7 @@ import com.mindtrace.app.core.time.TimeProvider
 import com.mindtrace.app.data.repository.monitor.MonitoringRepository
 import com.mindtrace.app.service.ScreenCaptureService
 import com.mindtrace.app.ui.navigation.NavGraph
-import com.mindtrace.app.ui.theme.MindTraceTheme
+import com.mindtrace.app.ui.theme.MobileRecorderTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MindTraceTheme {
+            MobileRecorderTheme {
                 val navController = rememberNavController()
                 NavGraph(
                     navController = navController,

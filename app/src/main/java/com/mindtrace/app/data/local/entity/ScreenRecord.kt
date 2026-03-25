@@ -23,5 +23,8 @@ data class ScreenRecord(
     val isAnalyzed: Boolean = false,
 
     @ColumnInfo(name = "image_path")
-    val imagePath: String? = null
+    val imagePath: String? = null,
+
+    @ColumnInfo(name = "is_reused")
+    val isReused: Boolean = false
 )
